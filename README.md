@@ -1,0 +1,35 @@
+# own-utils
+
+macOS menu bar app (`~/Applications/OwnUtils.app`) that watches a machine running many
+parallel Claude Code sessions and acts before resources run out.
+
+**Alerts** (menu bar colour + notification; clicking a suggestion copies its command):
+
+- RAM, swap-out rate, memory compression rate, CPU load (sustained)
+- Disk free space and a fill-rate ETA
+- Docker: unresponsive daemon, idle VM holding RAM, container memory
+- `fseventsd` growing abnormally
+- Claude sessions by name (from `~/.claude/sessions/<pid>.json`): count, idle time, process-tree memory
+- Runaway Go tests (long or memory-heavy), with the session that started them
+- Worktrees whose pull request is merged or closed, with the `git worktree remove` command
+
+**Automatic maintenance** (each can be switched off in the config):
+
+- Go build cache kept under a size cap, least recently used entries first
+- Go work dirs left in `$TMPDIR` by killed builds removed after 6 hours
+- Docker cleanup after 15 idle minutes: stopped containers, dangling images, anonymous
+  volumes, build cache; tagged images are never removed
+- Daily `uv cache prune`
+- Build and test processes reniced to 10 so interactive apps stay responsive
+
+Notifications use `terminal-notifier` when installed (`brew install terminal-notifier`),
+otherwise `osascript`.
+
+    make status      # one-off report in the terminal
+    make install     # build OwnUtils.app and start it at login (launchd agent com.own-utils)
+    make restart     # rebuild the app and restart the running agent
+    make log         # follow ~/Library/Logs/own-utils.log
+    make uninstall
+
+Thresholds: `bin/own-utils config` prints the defaults; put overrides in
+`~/.config/own-utils/config.json`.
