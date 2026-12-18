@@ -12,6 +12,7 @@ import (
 func main() {
 	os.Setenv("PATH", fmt.Sprintf("/usr/local/bin:/opt/homebrew/bin:%s:/usr/sbin:/sbin", os.Getenv("PATH")))
 	cfg := loadConfig()
+	setLang(cfg.Language)
 	m := newMonitor(cfg)
 
 	if len(os.Args) > 1 {
@@ -27,12 +28,12 @@ func main() {
 			s, as := m.tick()
 			fmt.Print(report(s, as))
 		case "notify-test":
-			notify("own-utils", "Bildirimler çalışıyor")
+			notify("own-utils", T("Bildirimler çalışıyor", "Notifications work"))
 		case "config":
 			b, _ := json.MarshalIndent(cfg, "", "  ")
 			fmt.Printf("# %s\n%s\n", configPath(), b)
 		default:
-			fmt.Fprintln(os.Stderr, "kullanım: own-utils [status [-fast] | notify-test | config]")
+			fmt.Fprintln(os.Stderr, "usage: own-utils [status [-fast] | notify-test | config]")
 			os.Exit(2)
 		}
 		return

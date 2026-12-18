@@ -300,7 +300,7 @@ func run(timeout time.Duration, name string, args ...string) (string, error) {
 	cmd.WaitDelay = 2 * time.Second
 	out, err := cmd.Output()
 	if ctx.Err() == context.DeadlineExceeded {
-		return string(out), fmt.Errorf("%s %s içinde yanıt vermedi", name, timeout)
+		return string(out), fmt.Errorf(T("%s %s içinde yanıt vermedi", "%s did not respond within %s"), name, timeout)
 	}
 	return string(out), err
 }

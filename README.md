@@ -33,3 +33,10 @@ otherwise `osascript`.
 
 Thresholds: `bin/own-utils config` prints the defaults; put overrides in
 `~/.config/own-utils/config.json`.
+
+Language: the menu and notifications are in English or Turkish. `"language": "auto"` (default)
+follows the first macOS preferred language; set `"en"` or `"tr"` to pin it, or override with
+`OWN_UTILS_LANG=en`. Worktree suggestions need `"worktree_repos": ["~/path/to/repo"]` and the
+`gh` CLI.
+
+MIT licensed, see `LICENSE`.

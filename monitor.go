@@ -75,10 +75,10 @@ func (m *Monitor) tick() (Snapshot, []Alert) {
 		for _, a := range toNotify {
 			body, cmd := strings.Join(a.Lines, " · "), ""
 			if len(a.Actions) > 0 {
-				body = fmt.Sprintf("Öneri: %s", a.Actions[0].Label)
+				body = fmt.Sprintf(T("Öneri: %s", "Suggestion: %s"), a.Actions[0].Label)
 				if !a.Actions[0].Run {
 					cmd = a.Actions[0].Command
-					body = fmt.Sprintf("%s (tıkla: komut panoya)", body)
+					body = fmt.Sprintf(T("%s (tıkla: komut panoya)", "%s (click: command to clipboard)"), body)
 				}
 			}
 			notifyFull(fmt.Sprintf("%s %s", a.Level.Dot(), a.Title), body, cmd, a.Key)
@@ -164,12 +164,12 @@ func notifyFull(title, body, copyOnClick, group string) {
 		if _, err := run(5*time.Second, tn, args...); err == nil {
 			return
 		} else {
-			log.Printf("terminal-notifier başarısız, osascript deneniyor: %v", err)
+			log.Printf("terminal-notifier failed, trying osascript: %v", err)
 		}
 	}
 	script := fmt.Sprintf(`display notification %s with title %s sound name "Funk"`, asQuote(body), asQuote(title))
 	if _, err := run(5*time.Second, "osascript", "-e", script); err != nil {
-		log.Printf("bildirim gönderilemedi: %v", err)
+		log.Printf("notification failed: %v", err)
 	}
 }
 
@@ -182,41 +182,41 @@ func copyToClipboard(s string) error {
 func perform(a Action) {
 	if a.Run {
 		if _, err := run(10*time.Second, "sh", "-c", a.Command); err != nil {
-			notify("own-utils", fmt.Sprintf("Çalıştırılamadı: %v", err))
+			notify("own-utils", fmt.Sprintf(T("Çalıştırılamadı: %v", "Could not run: %v"), err))
 		}
 		return
 	}
 	if err := copyToClipboard(a.Command); err != nil {
-		notify("own-utils", fmt.Sprintf("Panoya kopyalanamadı: %v", err))
+		notify("own-utils", fmt.Sprintf(T("Panoya kopyalanamadı: %v", "Could not copy to clipboard: %v"), err))
 		return
 	}
-	notify("Panoya kopyalandı, terminale yapıştır", a.Command)
+	notify(T("Panoya kopyalandı, terminale yapıştır", "Copied to clipboard, paste it in a terminal"), a.Command)
 }
 
 func infoLines(s Snapshot) []string {
-	disk := fmt.Sprintf("Disk: %.0f GB boş / %.0f GB", s.DiskFreeGB, s.DiskTotalGB)
+	disk := fmt.Sprintf(T("Disk: %.0f GB boş / %.0f GB", "Disk: %.0f GB free / %.0f GB"), s.DiskFreeGB, s.DiskTotalGB)
 	if s.DiskETAHours >= 0 {
-		disk = fmt.Sprintf("%s · ~%.0f saatte kritik", disk, s.DiskETAHours)
+		disk = fmt.Sprintf(T("%s · ~%.0f saatte kritik", "%s · critical in ~%.0f h"), disk, s.DiskETAHours)
 	}
-	docker := "Docker: kapalı"
+	docker := T("Docker: kapalı", "Docker: off")
 	switch {
 	case s.Docker.Responsive:
-		docker = fmt.Sprintf("Docker: %d container · %.1f GB geri kazanılabilir", len(s.Docker.Containers), s.Docker.TotalReclaim)
+		docker = fmt.Sprintf(T("Docker: %d container · %.1f GB geri kazanılabilir", "Docker: %d containers · %.1f GB reclaimable"), len(s.Docker.Containers), s.Docker.TotalReclaim)
 	case s.Docker.AppRunning:
-		docker = "Docker: yanıt vermiyor"
+		docker = T("Docker: yanıt vermiyor", "Docker: not responding")
 	}
 	clRSS, clProcs := claudeTotals(s)
-	ram := fmt.Sprintf("RAM: %%%d boş / %.0f GB · sıkıştırılmış %.0f GB · swap %.1f GB",
+	ram := fmt.Sprintf(T("RAM: %%%d boş / %.0f GB · sıkıştırılmış %.0f GB · swap %.1f GB", "RAM: %d%% free / %.0f GB · compressed %.0f GB · swap %.1f GB"),
 		s.MemFreePct, s.MemTotalGB, s.VM.GB(s.VM.CompressorOccupied), s.SwapUsedGB)
 	if s.Rates.Valid {
-		ram = fmt.Sprintf("%s · sıkıştırma %.0f MB/sn · swap yazma %.1f MB/sn", ram, s.Rates.CompressMBps, s.Rates.SwapOutMBps)
+		ram = fmt.Sprintf(T("%s · sıkıştırma %.0f MB/sn · swap yazma %.1f MB/sn", "%s · compressing %.0f MB/s · swap-out %.1f MB/s"), ram, s.Rates.CompressMBps, s.Rates.SwapOutMBps)
 	}
 	return []string{
 		ram,
-		fmt.Sprintf("CPU: yük %.1f (5dk %.1f) / %d çekirdek", s.Load1, s.Load5, s.NCPU),
+		fmt.Sprintf(T("CPU: yük %.1f (5dk %.1f) / %d çekirdek", "CPU: load %.1f (5m %.1f) / %d cores"), s.Load1, s.Load5, s.NCPU),
 		disk,
 		docker,
-		fmt.Sprintf("Claude: %d session · %.1f GB · %d süreç", len(s.Sessions), gbKB(clRSS), clProcs),
+		fmt.Sprintf(T("Claude: %d session · %.1f GB · %d süreç", "Claude: %d sessions · %.1f GB · %d procs"), len(s.Sessions), gbKB(clRSS), clProcs),
 	}
 }
 
@@ -226,9 +226,9 @@ func report(s Snapshot, as []Alert) string {
 	for _, l := range infoLines(s) {
 		fmt.Fprintf(&b, "%s\n", l)
 	}
-	b.WriteString("\nUyarılar:\n")
+	b.WriteString(T("\nUyarılar:\n", "\nAlerts:\n"))
 	if len(as) == 0 {
-		b.WriteString("  yok\n")
+		b.WriteString(T("  yok\n", "  none\n"))
 	}
 	for _, a := range as {
 		fmt.Fprintf(&b, "%s %s\n", a.Level.Dot(), a.Title)
@@ -239,32 +239,32 @@ func report(s Snapshot, as []Alert) string {
 			fmt.Fprintf(&b, "    → %s\n      $ %s\n", ac.Label, ac.Command)
 		}
 	}
-	b.WriteString("\nEn çok bellek (Activity Monitor ölçüsü):\n")
+	b.WriteString(T("\nEn çok bellek (Activity Monitor ölçüsü):\n", "\nTop memory (Activity Monitor footprint):\n"))
 	for _, l := range footprintLines(s, 8, false) {
 		fmt.Fprintf(&b, "  %s\n", l)
 	}
-	b.WriteString("\nEn çok CPU:\n")
+	b.WriteString(T("\nEn çok CPU:\n", "\nTop CPU:\n"))
 	for _, l := range appLines(s.TopCPU, 6, false) {
 		fmt.Fprintf(&b, "  %s\n", l)
 	}
-	fmt.Fprintf(&b, "\nClaude session'ları (%d):\n", len(s.Sessions))
+	fmt.Fprintf(&b, T("\nClaude session'ları (%d):\n", "\nClaude sessions (%d):\n"), len(s.Sessions))
 	for _, ss := range s.Sessions {
 		fmt.Fprintf(&b, "  %s\n", sessionLabel(ss))
 	}
 	if len(s.BigDirs) > 0 {
-		b.WriteString("\nBüyük klasörler:\n")
+		b.WriteString(T("\nBüyük klasörler:\n", "\nLarge folders:\n"))
 		for _, d := range s.BigDirs {
 			fmt.Fprintf(&b, "  %6.1f GB  %s\n", d.GB, d.Path)
 		}
 	}
 	if len(s.Tests) > 0 {
-		b.WriteString("\nÇalışan testler:\n")
+		b.WriteString(T("\nÇalışan testler:\n", "\nRunning tests:\n"))
 		for _, t := range s.Tests {
 			fmt.Fprintf(&b, "  %s · %s · %.1f GB · session %s · PID %d\n", t.Name, humanAge(t.Elapsed), t.RSSGB, t.Session, t.PID)
 		}
 	}
 	for _, e := range s.Errors {
-		fmt.Fprintf(&b, "\nhata: %s\n", e)
+		fmt.Fprintf(&b, T("\nhata: %s\n", "\nerror: %s\n"), e)
 	}
 	return b.String()
 }
@@ -290,9 +290,9 @@ func (m *Monitor) goCacheLoop() {
 			case err != nil:
 				log.Printf("go cache trim: %v", err)
 			case res.Deleted > 0:
-				log.Printf("go cache trim: %.1f GB -> %.1f GB, %d dosya", res.BeforeGB, res.AfterGB, res.Deleted)
+				log.Printf("go cache trim: %.1f GB -> %.1f GB, %d files", res.BeforeGB, res.AfterGB, res.Deleted)
 				if freed := res.BeforeGB - res.AfterGB; freed >= 1 {
-					notify("🧹 Go build cache temizlendi", fmt.Sprintf("%.1f GB boşaldı (%.0f GB → %.0f GB)", freed, res.BeforeGB, res.AfterGB))
+					notify(T("🧹 Go build cache temizlendi", "🧹 Go build cache cleaned"), fmt.Sprintf(T("%.1f GB boşaldı (%.0f GB → %.0f GB)", "%.1f GB freed (%.0f GB → %.0f GB)"), freed, res.BeforeGB, res.AfterGB))
 				}
 			}
 		}

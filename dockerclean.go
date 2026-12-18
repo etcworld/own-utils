@@ -64,7 +64,7 @@ func (m *Monitor) dockerIdleLoop() {
 		}
 		log.Printf("docker cleanup: %.2f GB", gb)
 		if gb >= 0.1 {
-			notify("🐳 Docker temizlendi", fmt.Sprintf("%.1f GB boşaldı (durmuş container, etiketsiz imaj, isimsiz volume, build cache)", gb))
+			notify(T("🐳 Docker temizlendi", "🐳 Docker cleaned"), fmt.Sprintf(T("%.1f GB boşaldı (durmuş container, etiketsiz imaj, isimsiz volume, build cache)", "%.1f GB freed (stopped containers, dangling images, anonymous volumes, build cache)"), gb))
 		}
 	}
 }

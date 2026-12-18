@@ -8,6 +8,7 @@ import (
 )
 
 type Config struct {
+	Language             string   `json:"language"`
 	IntervalSec          int      `json:"interval_sec"`
 	NotifyCooldownMin    int      `json:"notify_cooldown_min"`
 	MemFreeWarnPct       int      `json:"mem_free_warn_pct"`
@@ -48,6 +49,7 @@ type Config struct {
 
 func defaultConfig() Config {
 	return Config{
+		Language:             "auto",
 		IntervalSec:          30,
 		NotifyCooldownMin:    30,
 		MemFreeWarnPct:       20,
@@ -106,7 +108,7 @@ func loadConfig() Config {
 		return c
 	}
 	if err := json.Unmarshal(b, &c); err != nil {
-		log.Printf("config okunamadı, varsayılanlar kullanılıyor: %v", err)
+		log.Printf("config unreadable, using defaults: %v", err)
 		return defaultConfig()
 	}
 	if c.IntervalSec < 5 {

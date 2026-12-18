@@ -47,7 +47,7 @@ func newUI(m *Monitor) *ui {
 		u.info[i].Disable()
 	}
 	systray.AddSeparator()
-	u.ok = systray.AddMenuItem("✅ Sorun yok", "")
+	u.ok = systray.AddMenuItem(T("✅ Sorun yok", "✅ All good"), "")
 	u.ok.Disable()
 	for i := range u.alerts {
 		u.alerts[i] = systray.AddMenuItem("", "")
@@ -64,7 +64,7 @@ func newUI(m *Monitor) *ui {
 	}
 
 	systray.AddSeparator()
-	u.sessMenu = systray.AddMenuItem("Claude session'ları", "Tıkla: kill komutu panoya kopyalanır")
+	u.sessMenu = systray.AddMenuItem(T("Claude session'ları", "Claude sessions"), T("Tıkla: kill komutu panoya kopyalanır", "Click: copies the kill command"))
 	for i := range u.sess {
 		it := u.sessMenu.AddSubMenuItem("", "")
 		u.sess[i] = it
@@ -75,7 +75,7 @@ func newUI(m *Monitor) *ui {
 			}
 		}()
 	}
-	u.dirMenu = systray.AddMenuItem("Büyük klasörler", "")
+	u.dirMenu = systray.AddMenuItem(T("Büyük klasörler", "Large folders"), "")
 	for i := range u.dirs {
 		u.dirs[i] = u.dirMenu.AddSubMenuItem("", "")
 		u.dirs[i].Disable()
@@ -83,16 +83,16 @@ func newUI(m *Monitor) *ui {
 	}
 
 	systray.AddSeparator()
-	refresh := systray.AddMenuItem("Şimdi yenile", "")
-	copyRep := systray.AddMenuItem("Raporu panoya kopyala", "")
-	actMon := systray.AddMenuItem("Activity Monitor'ü aç", "")
-	quit := systray.AddMenuItem("Çık", "")
+	refresh := systray.AddMenuItem(T("Şimdi yenile", "Refresh now"), "")
+	copyRep := systray.AddMenuItem(T("Raporu panoya kopyala", "Copy report to clipboard"), "")
+	actMon := systray.AddMenuItem(T("Activity Monitor'ü aç", "Open Activity Monitor"), "")
+	quit := systray.AddMenuItem(T("Çık", "Quit"), "")
 	u.refreshCh = refresh.ClickedCh
 	go func() {
 		for range copyRep.ClickedCh {
 			s, as := u.m.current()
 			if err := copyToClipboard(report(s, as)); err == nil {
-				notify("own-utils", "Rapor panoya kopyalandı")
+				notify("own-utils", T("Rapor panoya kopyalandı", "Report copied to clipboard"))
 			}
 		}
 	}()
@@ -165,7 +165,7 @@ func (u *ui) render(s Snapshot, as []Alert) {
 	} else {
 		systray.SetTitle(fmt.Sprintf("%s %s", worst.Level.Dot(), worst.Short))
 	}
-	systray.SetTooltip(fmt.Sprintf("own-utils · %d uyarı · %s", len(as), s.At.Format("15:04:05")))
+	systray.SetTooltip(fmt.Sprintf(T("own-utils · %d uyarı · %s", "own-utils · %d alerts · %s"), len(as), s.At.Format("15:04:05")))
 
 	for i, l := range infoLines(s) {
 		if i < nInfo {
@@ -218,7 +218,7 @@ func (u *ui) render(s Snapshot, as []Alert) {
 		}
 	}
 
-	u.sessMenu.SetTitle(fmt.Sprintf("Claude session'ları (%d)", len(s.Sessions)))
+	u.sessMenu.SetTitle(fmt.Sprintf(T("Claude session'ları (%d)", "Claude sessions (%d)"), len(s.Sessions)))
 	for i := range u.sess {
 		if i >= len(s.Sessions) {
 			u.sess[i].Hide()
@@ -237,7 +237,7 @@ func (u *ui) render(s Snapshot, as []Alert) {
 			u.dirs[i].SetTitle(fmt.Sprintf("%.1f GB  %s", s.BigDirs[i].GB, s.BigDirs[i].Path))
 			u.dirs[i].Show()
 		case i == 0:
-			u.dirs[i].SetTitle("ölçülüyor…")
+			u.dirs[i].SetTitle(T("ölçülüyor…", "measuring…"))
 			u.dirs[i].Show()
 		default:
 			u.dirs[i].Hide()
