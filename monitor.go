@@ -25,18 +25,19 @@ type Monitor struct {
 	cfg    Config
 	silent bool
 
-	mu        sync.Mutex
-	snap      Snapshot
-	alerts    []Alert
-	diskHist  []diskSample
-	bigDirs   []DirSize
-	state     map[string]*alertState
-	worktrees []Worktree
-	cleanups  CleanupTotals
-	update    UpdateInfo
-	spotlight SpotlightFinding
-	prevVM    VMCounters
-	prevAt    time.Time
+	mu          sync.Mutex
+	snap        Snapshot
+	alerts      []Alert
+	diskHist    []diskSample
+	bigDirs     []DirSize
+	state       map[string]*alertState
+	worktrees   []Worktree
+	cleanups    CleanupTotals
+	cleanupFile string // where cleanup history persists; empty keeps it in memory only
+	update      UpdateInfo
+	spotlight   SpotlightFinding
+	prevVM      VMCounters
+	prevAt      time.Time
 }
 
 func newMonitor(cfg Config) *Monitor {
@@ -350,5 +351,10 @@ func (m *Monitor) recordCleanup(kind string, gb float64) {
 		m.cleanups.GoWorkDirs += gb
 	case "docker":
 		m.cleanups.Docker += gb
+	}
+	if m.cleanupFile != "" {
+		if err := saveCleanups(m.cleanupFile, m.cleanups); err != nil {
+			log.Printf("save cleanups: %v", err)
+		}
 	}
 }

@@ -7,6 +7,8 @@
   system-wide, finds the busiest folders Spotlight indexes and names them in an alert. Each has an
   action that copies the path and opens Spotlight privacy settings, and the alert states the effect
   of excluding a folder. `own-utils spotlight` runs the same check from the terminal.
+- Cleanup history is saved to `~/Library/Application Support/own-utils/cleanups.json`, so
+  restarts and updates keep the "Recent cleanups" list and today's total.
 - Go limits for Claude: a menu checkbox manages `env.GOFLAGS` (`-p`) and `env.GOMAXPROCS` in
   `~/.claude/settings.json`, set to a third of the cores (at least 2). Every other setting is kept;
   turning it off removes only these two. Off by default (`claude_go_limits`).

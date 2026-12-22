@@ -39,6 +39,7 @@ type ui struct {
 }
 
 func runUI(m *Monitor) {
+	m.loadCleanups(cleanupsPath())
 	systray.Run(func() { newUI(m).start() }, func() {})
 }
 
