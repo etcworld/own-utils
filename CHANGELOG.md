@@ -9,6 +9,8 @@
   of excluding a folder. `own-utils spotlight` runs the same check from the terminal.
 - Cleanup history is saved to `~/Library/Application Support/own-utils/cleanups.json`, so
   restarts and updates keep the "Recent cleanups" list and today's total.
+- `make install` waits for the old agent to exit and retries `launchctl bootstrap`, which could
+  fail with error 5 right after `bootout` and leave the app stopped after an update.
 - Go limits for Claude: a menu checkbox manages `env.GOFLAGS` (`-p`) and `env.GOMAXPROCS` in
   `~/.claude/settings.json`, set to a third of the cores (at least 2). Every other setting is kept;
   turning it off removes only these two. Off by default (`claude_go_limits`).

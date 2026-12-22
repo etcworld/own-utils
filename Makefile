@@ -25,7 +25,9 @@ install: app
 	mkdir -p $(dir $(PLIST))
 	sed -e 's|__BIN__|$(APPBIN)|g' -e 's|__HOME__|$(HOME)|g' launchd.plist.tmpl > $(PLIST)
 	-launchctl bootout gui/$(UID)/$(LABEL) 2>/dev/null
-	launchctl bootstrap gui/$(UID) $(PLIST)
+	@# bootout returns before the old process is gone; bootstrap then fails with error 5
+	@for i in 1 2 3 4 5 6 7 8 9 10; do launchctl print gui/$(UID)/$(LABEL) >/dev/null 2>&1 || break; sleep 0.5; done
+	@for i in 1 2 3 4 5; do launchctl bootstrap gui/$(UID) $(PLIST) && exit 0; sleep 1; done; exit 1
 
 uninstall:
 	-launchctl bootout gui/$(UID)/$(LABEL) 2>/dev/null
