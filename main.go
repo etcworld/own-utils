@@ -42,13 +42,19 @@ func main() {
 			fmt.Printf("current v%s, latest %s, update available: %v\n", appVersion, tag, newerVersion(tag, appVersion))
 		case "update":
 			applyUpdate()
+		case "spotlight":
+			procs, _ := listProcs()
+			fmt.Printf("Spotlight CPU: %.0f%%\n", spotlightCPU(procs))
+			for _, f := range topChurn(sampleChurn(20*time.Second), 10) {
+				fmt.Printf("%6d  indexed=%-5v  %s\n", f.Events, isIndexed(f.Path), f.Path)
+			}
 		case "notify-test":
 			notify("own-utils", T("Bildirimler çalışıyor", "Notifications work"))
 		case "config":
 			b, _ := json.MarshalIndent(cfg, "", "  ")
 			fmt.Printf("# %s\n%s\n", configPath(), b)
 		default:
-			fmt.Fprintln(os.Stderr, "usage: own-utils [status [-fast] | version | check-update | update | notify-test | config]")
+			fmt.Fprintln(os.Stderr, "usage: own-utils [status [-fast] | version | check-update | update | spotlight | notify-test | config]")
 			os.Exit(2)
 		}
 		return

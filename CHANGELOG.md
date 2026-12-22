@@ -1,5 +1,16 @@
 # Changelog
 
+## v0.5.0
+
+- Spotlight check: when Spotlight (`mds`, `mds_stores`, `mdworker`) stays above
+  `spotlight_cpu_warn_pct` (15) for about 6 minutes, the app samples 20 seconds of file changes
+  system-wide, finds the busiest folders Spotlight indexes and names them in an alert. Each has an
+  action that copies the path and opens Spotlight privacy settings, and the alert states the effect
+  of excluding a folder. `own-utils spotlight` runs the same check from the terminal.
+- Go limits for Claude: a menu checkbox manages `env.GOFLAGS` (`-p`) and `env.GOMAXPROCS` in
+  `~/.claude/settings.json`, set to a third of the cores (at least 2). Every other setting is kept;
+  turning it off removes only these two. Off by default (`claude_go_limits`).
+
 ## v0.4.0
 
 - Update check: the app looks for a newer `vX.Y.Z` tag on the origin of the checkout it was built

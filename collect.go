@@ -87,15 +87,17 @@ type Snapshot struct {
 	BigDirs      []DirSize
 	Errors       []string
 
-	VM          VMCounters
-	Rates       VMRates // per second since the previous sample; Valid false on the first
-	Footprints  []Footprint
-	UptimeHours float64
-	Tests       []TestProc
-	Worktrees   []Worktree
-	CPUIdlePct  float64 // negative when unknown
-	Update      UpdateInfo
-	Cleanups    CleanupTotals
+	VM           VMCounters
+	Rates        VMRates // per second since the previous sample; Valid false on the first
+	Footprints   []Footprint
+	UptimeHours  float64
+	Tests        []TestProc
+	Worktrees    []Worktree
+	CPUIdlePct   float64 // negative when unknown
+	Update       UpdateInfo
+	SpotlightCPU float64
+	Spotlight    SpotlightFinding
+	Cleanups     CleanupTotals
 }
 
 // CleanupTotals is what the automatic cleanups freed today, in GiB.
@@ -377,6 +379,7 @@ func collect() Snapshot {
 	s.TopMem, s.TopCPU = topApps(procs, 6)
 	s.Sessions = claudeSessions(procs)
 	s.Tests = testProcs(procs, s.Sessions)
+	s.SpotlightCPU = spotlightCPU(procs)
 	s.VM = collectVM()
 	s.CPUIdlePct, s.Footprints = collectFootprints(procs)
 	s.UptimeHours = uptimeHours()

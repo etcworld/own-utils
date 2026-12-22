@@ -34,6 +34,7 @@ type Monitor struct {
 	worktrees []Worktree
 	cleanups  CleanupTotals
 	update    UpdateInfo
+	spotlight SpotlightFinding
 	prevVM    VMCounters
 	prevAt    time.Time
 }
@@ -62,6 +63,7 @@ func (m *Monitor) tick() (Snapshot, []Alert) {
 	s.Worktrees = m.worktrees
 	m.rollCleanupDay(s.At)
 	s.Update = m.update
+	s.Spotlight = m.spotlight
 	s.Cleanups = m.cleanups
 	s.Cleanups.Events = append([]CleanupEvent(nil), m.cleanups.Events...)
 	m.diskHist = append(m.diskHist, diskSample{s.At, s.DiskFreeGB})

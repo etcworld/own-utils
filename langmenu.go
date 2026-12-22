@@ -12,16 +12,19 @@ import (
 	"fyne.io/systray"
 )
 
-// saveLanguage writes the language key into config.json and keeps every other
-// key the user set.
-func saveLanguage(path, value string) error {
+// saveLanguage writes the language key into config.json.
+func saveLanguage(path, value string) error { return saveConfigKey(path, "language", value) }
+
+// saveConfigKey writes one key into config.json and keeps every other key the
+// user set.
+func saveConfigKey(path, key string, value any) error {
 	cfg := map[string]any{}
 	if b, err := os.ReadFile(path); err == nil && len(b) > 0 {
 		if err := json.Unmarshal(b, &cfg); err != nil {
 			return fmt.Errorf("config.json is not valid JSON: %w", err)
 		}
 	}
-	cfg["language"] = value
+	cfg[key] = value
 	b, err := json.MarshalIndent(cfg, "", "  ")
 	if err != nil {
 		return err

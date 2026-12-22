@@ -13,6 +13,7 @@ parallel Claude Code sessions and acts before resources run out.
 - Claude sessions by name (from `~/.claude/sessions/<pid>.json`): count, idle time, process-tree memory
 - Runaway Go tests (long or memory-heavy), with the session that started them
 - Worktrees whose pull request is merged or closed, with the `git worktree remove` command
+- Spotlight indexing load, with the folders behind it and how to exclude them
 
 **Automatic maintenance** (each can be switched off in the config):
 The "Recent cleanups" submenu shows what each cleanup freed today.
@@ -24,6 +25,7 @@ The "Recent cleanups" submenu shows what each cleanup freed today.
   volumes, build cache; tagged images are never removed
 - Daily `uv cache prune`
 - Build and test processes reniced to 10 so interactive apps stay responsive
+- Optional Go limits for Claude sessions (`-p` and `GOMAXPROCS` in `~/.claude/settings.json`)
 
 Updates: once installed with `make install`, the app checks the repository it was built from for a
 newer release and offers a one-click update in the menu.

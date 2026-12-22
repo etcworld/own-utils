@@ -460,6 +460,9 @@ func evaluate(c Config, s Snapshot) []Alert {
 		add(a)
 	}
 
+	if sp := spotlightAlert(c, s); sp != nil {
+		add(*sp)
+	}
 	if u := uptimeAlert(c, s); u != nil {
 		add(*u)
 	}

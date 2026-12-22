@@ -40,6 +40,8 @@ type Config struct {
 	UptimeInfoDays       float64  `json:"uptime_info_days"`
 	UptimeWarnDays       float64  `json:"uptime_warn_days"`
 	UpdateCheck          bool     `json:"update_check"`
+	ClaudeGoLimits       bool     `json:"claude_go_limits"`
+	SpotlightCPUWarn     float64  `json:"spotlight_cpu_warn_pct"`
 	GoCacheTrim          bool     `json:"go_cache_trim"`
 	GoCacheDir           string   `json:"go_cache_dir"`
 	GoCacheMaxGB         float64  `json:"go_cache_max_gb"`
@@ -84,6 +86,7 @@ func defaultConfig() Config {
 		UptimeInfoDays:       14,
 		UptimeWarnDays:       30,
 		UpdateCheck:          true,
+		SpotlightCPUWarn:     15,
 		GoCacheTrim:          true,
 		GoCacheDir:           "~/Library/Caches/go-build",
 		GoCacheMaxGB:         40,

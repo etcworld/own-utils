@@ -2,6 +2,8 @@ package main
 
 import (
 	"fmt"
+	"log"
+	"runtime"
 	"sync"
 	"time"
 
@@ -102,6 +104,7 @@ func newUI(m *Monitor) *ui {
 	refresh := systray.AddMenuItem(T("Şimdi yenile", "Refresh now"), "")
 	copyRep := systray.AddMenuItem(T("Raporu panoya kopyala", "Copy report to clipboard"), "")
 	addLanguageMenu(m.cfg.Language)
+	addGoLimitsMenu(m, runtime.NumCPU())
 	actMon := systray.AddMenuItem(T("Activity Monitor'ü aç", "Open Activity Monitor"), "")
 	quit := systray.AddMenuItem(T("Çık", "Quit"), "")
 	u.refreshCh = refresh.ClickedCh
@@ -164,6 +167,14 @@ func (u *ui) start() {
 	}
 	if u.m.cfg.ReniceBuilds {
 		go u.m.reniceLoop()
+	}
+	if u.m.cfg.ClaudeGoLimits {
+		if _, err := applyClaudeGoLimits(claudeSettingsPath(), true, goLimit(runtime.NumCPU())); err != nil {
+			log.Printf("claude go limits: %v", err)
+		}
+	}
+	if u.m.cfg.SpotlightCPUWarn > 0 {
+		go u.m.spotlightLoop()
 	}
 	if u.m.cfg.UpdateCheck {
 		go u.m.updateLoop()
