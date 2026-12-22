@@ -9,7 +9,7 @@ import (
 )
 
 const (
-	nInfo       = 5
+	nInfo       = 6
 	maxAlerts   = 8
 	maxSub      = 16
 	maxSessions = 25

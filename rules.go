@@ -267,15 +267,19 @@ func evaluate(c Config, s Snapshot) []Alert {
 			Actions: []Action{{Label: T("fseventsd'yi yeniden başlat (sistem otomatik açar)", "Restart fseventsd (the system relaunches it)"), Command: "sudo killall fseventsd"}}})
 	}
 
-	if ratio := s.Load5 / float64(s.NCPU); ratio >= c.LoadWarnRatio {
+	// Load average also counts threads waiting on disk and network, so it reads
+	// high while cores sit idle; the alert uses measured CPU idle time instead.
+	if s.CPUIdlePct >= 0 && s.CPUIdlePct < c.CPUIdleWarnPct {
 		lvl := Warn
-		if ratio >= c.LoadCritRatio {
+		if s.CPUIdlePct < c.CPUIdleCritPct {
 			lvl = Crit
 		}
+		used := 100 - s.CPUIdlePct
 		a := Alert{Key: "cpu", Level: lvl, Sustain: 3,
-			Short: fmt.Sprintf("CPU %.0f", s.Load5),
-			Title: fmt.Sprintf(T("CPU yükü yüksek: %.1f (%d çekirdek)", "High CPU load: %.1f (%d cores)"), s.Load5, s.NCPU)}
-		a.Lines = appLines(s.TopCPU, 4, false)
+			Short: fmt.Sprintf("CPU %.0f%%", used),
+			Title: fmt.Sprintf(T("CPU dolu: %%%.0f kullanımda (%d çekirdek)", "CPU busy: %.0f%% in use (%d cores)"), used, s.NCPU)}
+		a.Lines = append(appLines(s.TopCPU, 4, false),
+			fmt.Sprintf(T("Yük ortalaması %.1f (5dk %.1f)", "Load average %.1f (5m %.1f)"), s.Load1, s.Load5))
 		busy := append([]Session(nil), s.Sessions...)
 		sort.Slice(busy, func(i, j int) bool { return busy[i].TreeCPU > busy[j].TreeCPU })
 		for i, ss := range busy {
@@ -329,12 +333,12 @@ func evaluate(c Config, s Snapshot) []Alert {
 			}}})
 	}
 	if d.Responsive {
-		var total float64
+		var usedGB float64
 		for _, ct := range d.Containers {
-			total += ct.MemPerc
+			usedGB += ct.UsedGB
 			if ct.MemPerc >= c.DockerCtrMemPct {
 				add(Alert{Key: "docker-ctr-" + ct.Name, Level: Warn, Sustain: 2, Short: "container",
-					Title: fmt.Sprintf(T("Container %s belleğin %%%.0f'ini kullanıyor", "Container %s uses %.0f%% of memory"), ct.Name, ct.MemPerc),
+					Title: fmt.Sprintf(T("Container %s bellek limitinin %%%.0f'ini kullanıyor", "Container %s uses %.0f%% of its memory limit"), ct.Name, ct.MemPerc),
 					Lines: []string{ct.MemUsage},
 					Actions: []Action{
 						{Label: "docker stats", Command: "docker stats"},
@@ -342,11 +346,17 @@ func evaluate(c Config, s Snapshot) []Alert {
 					}})
 			}
 		}
-		if total >= 90 {
+		if pct := usedGB / d.MemTotalGB * 100; d.MemTotalGB > 0 && pct >= 90 {
 			a := Alert{Key: "docker-vm-mem", Level: Warn, Sustain: 2, Short: "Docker RAM",
-				Title: fmt.Sprintf(T("Docker VM belleği dolu: %%%.0f (%.0f GB)", "Docker VM memory full: %.0f%% (%.0f GB)"), total, d.MemTotalGB)}
-			for _, ct := range d.Containers {
-				a.Lines = append(a.Lines, fmt.Sprintf("%s: %%%.0f · %s", ct.Name, ct.MemPerc, ct.MemUsage))
+				Title: fmt.Sprintf(T("Docker VM belleği dolu: %%%.0f (%.1f / %.0f GB)", "Docker VM memory full: %.0f%% (%.1f / %.0f GB)"), pct, usedGB, d.MemTotalGB)}
+			top := append([]Container(nil), d.Containers...)
+			sort.Slice(top, func(i, j int) bool { return top[i].UsedGB > top[j].UsedGB })
+			for i, ct := range top {
+				if i == 5 {
+					a.Lines = append(a.Lines, fmt.Sprintf(T("… ve %d container daha", "… and %d more containers"), len(top)-5))
+					break
+				}
+				a.Lines = append(a.Lines, fmt.Sprintf("%s: %.2f GB", ct.Name, ct.UsedGB))
 			}
 			a.Actions = []Action{{Label: T("Çalışan container'ları listele", "List running containers"), Command: "docker ps"}}
 			add(a)

@@ -19,8 +19,8 @@ type Config struct {
 	CompressCritMBps     float64  `json:"compress_crit_mbps"`
 	DockerIdleVMGB       float64  `json:"docker_idle_vm_warn_gb"`
 	FseventsdWarnGB      float64  `json:"fseventsd_warn_gb"`
-	LoadWarnRatio        float64  `json:"load_warn_ratio"`
-	LoadCritRatio        float64  `json:"load_crit_ratio"`
+	CPUIdleWarnPct       float64  `json:"cpu_idle_warn_pct"`
+	CPUIdleCritPct       float64  `json:"cpu_idle_crit_pct"`
 	DiskWarnGB           float64  `json:"disk_warn_gb"`
 	DiskCritGB           float64  `json:"disk_crit_gb"`
 	DiskETAWarnHours     float64  `json:"disk_eta_warn_hours"`
@@ -60,8 +60,8 @@ func defaultConfig() Config {
 		CompressCritMBps:     1000,
 		DockerIdleVMGB:       4,
 		FseventsdWarnGB:      2,
-		LoadWarnRatio:        1.0,
-		LoadCritRatio:        1.75,
+		CPUIdleWarnPct:       15,
+		CPUIdleCritPct:       5,
 		DiskWarnGB:           40,
 		DiskCritGB:           15,
 		DiskETAWarnHours:     12,

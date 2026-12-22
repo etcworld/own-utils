@@ -5,7 +5,8 @@ parallel Claude Code sessions and acts before resources run out.
 
 **Alerts** (menu bar colour + notification; clicking a suggestion copies its command):
 
-- RAM, swap-out rate, memory compression rate, CPU load (sustained)
+- RAM, swap-out rate, memory compression rate, CPU usage (measured idle time, sustained; load
+  average is shown but not alerted on, since macOS counts threads waiting on I/O in it)
 - Disk free space and a fill-rate ETA
 - Docker: unresponsive daemon, idle VM holding RAM, container memory
 - `fseventsd` growing abnormally
@@ -14,6 +15,8 @@ parallel Claude Code sessions and acts before resources run out.
 - Worktrees whose pull request is merged or closed, with the `git worktree remove` command
 
 **Automatic maintenance** (each can be switched off in the config):
+The menu shows how much each cleanup freed today.
+
 
 - Go build cache kept under a size cap, least recently used entries first
 - Go work dirs left in `$TMPDIR` by killed builds removed after 6 hours

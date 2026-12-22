@@ -32,6 +32,7 @@ type Monitor struct {
 	bigDirs   []DirSize
 	state     map[string]*alertState
 	worktrees []Worktree
+	cleanups  CleanupTotals
 	prevVM    VMCounters
 	prevAt    time.Time
 }
@@ -58,6 +59,8 @@ func (m *Monitor) tick() (Snapshot, []Alert) {
 	m.mu.Lock()
 	s.BigDirs = m.bigDirs
 	s.Worktrees = m.worktrees
+	m.rollCleanupDay(s.At)
+	s.Cleanups = m.cleanups
 	m.diskHist = append(m.diskHist, diskSample{s.At, s.DiskFreeGB})
 	for len(m.diskHist) > 0 && s.At.Sub(m.diskHist[0].at) > 3*time.Hour {
 		m.diskHist = m.diskHist[1:]
@@ -211,12 +214,19 @@ func infoLines(s Snapshot) []string {
 	if s.Rates.Valid {
 		ram = fmt.Sprintf(T("%s · sıkıştırma %.0f MB/sn · swap yazma %.1f MB/sn", "%s · compressing %.0f MB/s · swap-out %.1f MB/s"), ram, s.Rates.CompressMBps, s.Rates.SwapOutMBps)
 	}
+	cpu := fmt.Sprintf(T("CPU: yük %.1f (5dk %.1f) / %d çekirdek", "CPU: load %.1f (5m %.1f) / %d cores"), s.Load1, s.Load5, s.NCPU)
+	if s.CPUIdlePct >= 0 {
+		cpu = fmt.Sprintf(T("CPU: %%%.0f kullanımda · yük %.1f / %d çekirdek", "CPU: %.0f%% in use · load %.1f / %d cores"), 100-s.CPUIdlePct, s.Load1, s.NCPU)
+	}
+	c := s.Cleanups
 	return []string{
 		ram,
-		fmt.Sprintf(T("CPU: yük %.1f (5dk %.1f) / %d çekirdek", "CPU: load %.1f (5m %.1f) / %d cores"), s.Load1, s.Load5, s.NCPU),
+		cpu,
 		disk,
 		docker,
 		fmt.Sprintf(T("Claude: %d session · %.1f GB · %d süreç", "Claude: %d sessions · %.1f GB · %d procs"), len(s.Sessions), gbKB(clRSS), clProcs),
+		fmt.Sprintf(T("Bugün temizlenen: Go cache %.1f GB · Go klasörleri %.1f GB · Docker %.1f GB", "Cleaned today: Go cache %.1f GB · Go work dirs %.1f GB · Docker %.1f GB"),
+			c.GoCache, c.GoWorkDirs, c.Docker),
 	}
 }
 
@@ -289,6 +299,7 @@ func (m *Monitor) goCacheLoop() {
 			switch {
 			case err != nil:
 				log.Printf("go cache trim: %v", err)
+				m.recordCleanup("gocache", res.BeforeGB-res.AfterGB)
 			case res.Deleted > 0:
 				log.Printf("go cache trim: %.1f GB -> %.1f GB, %d files", res.BeforeGB, res.AfterGB, res.Deleted)
 				if freed := res.BeforeGB - res.AfterGB; freed >= 1 {
@@ -297,5 +308,30 @@ func (m *Monitor) goCacheLoop() {
 			}
 		}
 		time.Sleep(10 * time.Minute)
+	}
+}
+
+// rollCleanupDay resets the daily totals at midnight; callers hold m.mu.
+func (m *Monitor) rollCleanupDay(now time.Time) {
+	if day := now.Format(time.DateOnly); m.cleanups.Day != day {
+		m.cleanups = CleanupTotals{Day: day}
+	}
+}
+
+// recordCleanup adds freed space to today's total for kind: gocache, workdirs or docker.
+func (m *Monitor) recordCleanup(kind string, gb float64) {
+	if gb <= 0 {
+		return
+	}
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	m.rollCleanupDay(time.Now())
+	switch kind {
+	case "gocache":
+		m.cleanups.GoCache += gb
+	case "workdirs":
+		m.cleanups.GoWorkDirs += gb
+	case "docker":
+		m.cleanups.Docker += gb
 	}
 }

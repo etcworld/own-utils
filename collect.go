@@ -51,6 +51,7 @@ type Container struct {
 	CPUPerc  float64
 	MemPerc  float64
 	MemUsage string
+	UsedGB   float64 // from MemUsage; MemPerc is relative to the container's own limit
 }
 
 type DockerInfo struct {
@@ -92,6 +93,14 @@ type Snapshot struct {
 	UptimeHours float64
 	Tests       []TestProc
 	Worktrees   []Worktree
+	CPUIdlePct  float64 // negative when unknown
+	Cleanups    CleanupTotals
+}
+
+// CleanupTotals is what the automatic cleanups freed today, in GiB.
+type CleanupTotals struct {
+	Day                         string
+	GoCache, GoWorkDirs, Docker float64
 }
 
 // TestProc is a running Go test binary and the Claude session that started it.
@@ -244,26 +253,44 @@ func parseTopSize(s string) float64 {
 	return n * mult
 }
 
-func collectFootprints(procs []Proc) []Footprint {
-	out, err := run(10*time.Second, "top", "-l", "1", "-o", "mem", "-n", "40", "-stats", "pid,mem,cmprs")
-	if err != nil {
-		return nil
-	}
-	byPID := make(map[int]Proc, len(procs))
-	for _, p := range procs {
-		byPID[p.PID] = p
-	}
-	var fps []Footprint
+// parseTop reads the last sample of `top -l N` (the first one's CPU line is
+// not a live reading): CPU idle percent, -1 when missing, and pid,mem,cmprs rows.
+func parseTop(out string) (idle float64, rows [][]string) {
+	idle = -1
 	header := false
 	for _, l := range lines(out) {
+		if rest, ok := strings.CutPrefix(l, "CPU usage:"); ok {
+			for _, part := range strings.Split(rest, ",") {
+				if v, ok := strings.CutSuffix(strings.TrimSpace(part), "% idle"); ok {
+					idle, _ = strconv.ParseFloat(v, 64)
+				}
+			}
+			header, rows = false, nil
+			continue
+		}
 		f := strings.Fields(l)
 		if len(f) >= 3 && f[0] == "PID" {
 			header = true
 			continue
 		}
-		if !header || len(f) < 3 {
-			continue
+		if header && len(f) >= 3 {
+			rows = append(rows, f[:3])
 		}
+	}
+	return idle, rows
+}
+
+func collectFootprints(procs []Proc) (idle float64, fps []Footprint) {
+	out, err := run(15*time.Second, "top", "-l", "2", "-s", "1", "-o", "mem", "-n", "40", "-stats", "pid,mem,cmprs")
+	if err != nil {
+		return -1, nil
+	}
+	byPID := make(map[int]Proc, len(procs))
+	for _, p := range procs {
+		byPID[p.PID] = p
+	}
+	idle, rows := parseTop(out)
+	for _, f := range rows {
 		pid, err := strconv.Atoi(f[0])
 		if err != nil {
 			continue
@@ -274,7 +301,7 @@ func collectFootprints(procs []Proc) []Footprint {
 		}
 		fps = append(fps, fp)
 	}
-	return fps
+	return idle, fps
 }
 
 func uptimeHours() float64 {
@@ -343,7 +370,7 @@ func collect() Snapshot {
 	s.Sessions = claudeSessions(procs)
 	s.Tests = testProcs(procs, s.Sessions)
 	s.VM = collectVM()
-	s.Footprints = collectFootprints(procs)
+	s.CPUIdlePct, s.Footprints = collectFootprints(procs)
 	s.UptimeHours = uptimeHours()
 
 	var st syscall.Statfs_t
@@ -625,6 +652,7 @@ func collectDocker(procs []Proc) DockerInfo {
 			if json.Unmarshal([]byte(l), &r) == nil {
 				d.Containers = append(d.Containers, Container{
 					Name: r.Name, CPUPerc: parsePct(r.CPUPerc), MemPerc: parsePct(r.MemPerc), MemUsage: r.MemUsage,
+					UsedGB: parseDockerSize(strings.TrimSpace(strings.Split(r.MemUsage, "/")[0])),
 				})
 			}
 		}

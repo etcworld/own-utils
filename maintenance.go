@@ -93,6 +93,7 @@ func (m *Monitor) maintenanceLoop() {
 				n, gb := cleanGoWorkDirs(os.TempDir(), maxAge, goWorkDirsInUse(procs))
 				if n > 0 {
 					log.Printf("go work dirs: %d folders, %.1f GB", n, gb)
+					m.recordCleanup("workdirs", gb)
 					if gb >= 1 {
 						notify(T("🧹 Yarım kalmış Go build klasörleri silindi", "🧹 Leftover Go build folders removed"), fmt.Sprintf(T("%d klasör, %.1f GB boşaldı", "%d folders, %.1f GB freed"), n, gb))
 					}
