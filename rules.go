@@ -36,13 +36,14 @@ type Action struct {
 }
 
 type Alert struct {
-	Key     string
-	Short   string
-	Title   string
-	Level   Level
-	Lines   []string
-	Actions []Action
-	Sustain int // consecutive samples before a notification
+	Key      string
+	Short    string
+	Title    string
+	Level    Level
+	Lines    []string
+	Actions  []Action
+	Sustain  int           // consecutive samples before a notification
+	Cooldown time.Duration // overrides the notification cooldown when set
 }
 
 func gbKB(kb int64) float64 { return float64(kb) / (1 << 20) }
@@ -457,6 +458,10 @@ func evaluate(c Config, s Snapshot) []Alert {
 			})
 		}
 		add(a)
+	}
+
+	if u := uptimeAlert(c, s); u != nil {
+		add(*u)
 	}
 
 	sort.SliceStable(as, func(i, j int) bool { return as[i].Level > as[j].Level })

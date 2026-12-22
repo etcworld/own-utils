@@ -4,15 +4,17 @@ APPBIN := $(APP)/Contents/MacOS/own-utils
 LABEL := com.own-utils
 PLIST := $(HOME)/Library/LaunchAgents/$(LABEL).plist
 UID   := $(shell id -u)
+VERSION := $(shell sed -n 's/^var appVersion = "\(.*\)"/\1/p' version.go)
+LDFLAGS := -X main.sourceDir=$(CURDIR)
 
 .PHONY: build app status install uninstall restart log
 
 build:
-	go build -o $(BIN) .
+	go build -ldflags "$(LDFLAGS)" -o $(BIN) .
 
 app: build
 	mkdir -p $(APP)/Contents/MacOS
-	cp Info.plist.tmpl $(APP)/Contents/Info.plist
+	sed -e 's|__VERSION__|$(VERSION)|g' Info.plist.tmpl > $(APP)/Contents/Info.plist
 	cp $(BIN) $(APPBIN)
 	codesign --force --sign - $(APP)
 

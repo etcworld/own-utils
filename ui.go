@@ -9,7 +9,7 @@ import (
 )
 
 const (
-	nInfo       = 6
+	nInfo       = 5
 	maxAlerts   = 8
 	maxSub      = 16
 	maxSessions = 25
@@ -20,17 +20,20 @@ type ui struct {
 	m         *Monitor
 	refreshCh chan struct{}
 
-	mu       sync.Mutex
-	info     [nInfo]*systray.MenuItem
-	ok       *systray.MenuItem
-	alerts   [maxAlerts]*systray.MenuItem
-	subs     [maxAlerts][maxSub]*systray.MenuItem
-	acts     [maxAlerts][maxSub]*Action
-	sessMenu *systray.MenuItem
-	sess     [maxSessions]*systray.MenuItem
-	sessAct  [maxSessions]*Action
-	dirMenu  *systray.MenuItem
-	dirs     [maxDirs]*systray.MenuItem
+	mu        sync.Mutex
+	info      [nInfo]*systray.MenuItem
+	ok        *systray.MenuItem
+	alerts    [maxAlerts]*systray.MenuItem
+	subs      [maxAlerts][maxSub]*systray.MenuItem
+	acts      [maxAlerts][maxSub]*Action
+	sessMenu  *systray.MenuItem
+	sess      [maxSessions]*systray.MenuItem
+	sessAct   [maxSessions]*Action
+	dirMenu   *systray.MenuItem
+	dirs      [maxDirs]*systray.MenuItem
+	cleanMenu *systray.MenuItem
+	cleans    [maxCleanupEvents]*systray.MenuItem
+	updItem   *systray.MenuItem
 }
 
 func runUI(m *Monitor) {
@@ -46,6 +49,13 @@ func newUI(m *Monitor) *ui {
 		u.info[i] = systray.AddMenuItem("…", "")
 		u.info[i].Disable()
 	}
+	u.updItem = systray.AddMenuItem("", "")
+	u.updItem.Hide()
+	go func() {
+		for range u.updItem.ClickedCh {
+			applyUpdate()
+		}
+	}()
 	systray.AddSeparator()
 	u.ok = systray.AddMenuItem(T("✅ Sorun yok", "✅ All good"), "")
 	u.ok.Disable()
@@ -81,10 +91,17 @@ func newUI(m *Monitor) *ui {
 		u.dirs[i].Disable()
 		u.dirs[i].Hide()
 	}
+	u.cleanMenu = systray.AddMenuItem(cleanupMenuTitle(CleanupTotals{}), "")
+	for i := range u.cleans {
+		u.cleans[i] = u.cleanMenu.AddSubMenuItem("", "")
+		u.cleans[i].Disable()
+		u.cleans[i].Hide()
+	}
 
 	systray.AddSeparator()
 	refresh := systray.AddMenuItem(T("Şimdi yenile", "Refresh now"), "")
 	copyRep := systray.AddMenuItem(T("Raporu panoya kopyala", "Copy report to clipboard"), "")
+	addLanguageMenu(m.cfg.Language)
 	actMon := systray.AddMenuItem(T("Activity Monitor'ü aç", "Open Activity Monitor"), "")
 	quit := systray.AddMenuItem(T("Çık", "Quit"), "")
 	u.refreshCh = refresh.ClickedCh
@@ -148,6 +165,9 @@ func (u *ui) start() {
 	if u.m.cfg.ReniceBuilds {
 		go u.m.reniceLoop()
 	}
+	if u.m.cfg.UpdateCheck {
+		go u.m.updateLoop()
+	}
 }
 
 func (u *ui) render(s Snapshot, as []Alert) {
@@ -165,7 +185,13 @@ func (u *ui) render(s Snapshot, as []Alert) {
 	} else {
 		systray.SetTitle(fmt.Sprintf("%s %s", worst.Level.Dot(), worst.Short))
 	}
-	systray.SetTooltip(fmt.Sprintf(T("own-utils · %d uyarı · %s", "own-utils · %d alerts · %s"), len(as), s.At.Format("15:04:05")))
+	systray.SetTooltip(fmt.Sprintf(T("own-utils v%s · %d uyarı · %s", "own-utils v%s · %d alerts · %s"), appVersion, len(as), s.At.Format("15:04:05")))
+	if s.Update.Available() {
+		u.updItem.SetTitle(fmt.Sprintf(T("⬆️ %s'a güncelle (şu an v%s)", "⬆️ Update to %s (now v%s)"), s.Update.Latest, appVersion))
+		u.updItem.Show()
+	} else {
+		u.updItem.Hide()
+	}
 
 	for i, l := range infoLines(s) {
 		if i < nInfo {
@@ -241,6 +267,17 @@ func (u *ui) render(s Snapshot, as []Alert) {
 			u.dirs[i].Show()
 		default:
 			u.dirs[i].Hide()
+		}
+	}
+
+	u.cleanMenu.SetTitle(cleanupMenuTitle(s.Cleanups))
+	cl := cleanupLines(s.Cleanups, s.At)
+	for i := range u.cleans {
+		if i < len(cl) {
+			u.cleans[i].SetTitle(cl[i])
+			u.cleans[i].Show()
+		} else {
+			u.cleans[i].Hide()
 		}
 	}
 }

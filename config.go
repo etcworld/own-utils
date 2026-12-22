@@ -37,6 +37,9 @@ type Config struct {
 	RunawayTestGB        float64  `json:"runaway_test_gb"`
 	WorktreeRepos        []string `json:"worktree_repos"`
 	WorktreeCheckMin     int      `json:"worktree_check_min"`
+	UptimeInfoDays       float64  `json:"uptime_info_days"`
+	UptimeWarnDays       float64  `json:"uptime_warn_days"`
+	UpdateCheck          bool     `json:"update_check"`
 	GoCacheTrim          bool     `json:"go_cache_trim"`
 	GoCacheDir           string   `json:"go_cache_dir"`
 	GoCacheMaxGB         float64  `json:"go_cache_max_gb"`
@@ -78,6 +81,9 @@ func defaultConfig() Config {
 		RunawayTestGB:        3,
 		WorktreeRepos:        nil,
 		WorktreeCheckMin:     30,
+		UptimeInfoDays:       14,
+		UptimeWarnDays:       30,
+		UpdateCheck:          true,
 		GoCacheTrim:          true,
 		GoCacheDir:           "~/Library/Caches/go-build",
 		GoCacheMaxGB:         40,

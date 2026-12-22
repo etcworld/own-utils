@@ -94,6 +94,7 @@ type Snapshot struct {
 	Tests       []TestProc
 	Worktrees   []Worktree
 	CPUIdlePct  float64 // negative when unknown
+	Update      UpdateInfo
 	Cleanups    CleanupTotals
 }
 
@@ -101,6 +102,13 @@ type Snapshot struct {
 type CleanupTotals struct {
 	Day                         string
 	GoCache, GoWorkDirs, Docker float64
+	Events                      []CleanupEvent // newest first, kept across days
+}
+
+type CleanupEvent struct {
+	At   time.Time
+	Kind string // gocache, workdirs or docker
+	GB   float64
 }
 
 // TestProc is a running Go test binary and the Claude session that started it.

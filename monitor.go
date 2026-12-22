@@ -33,6 +33,7 @@ type Monitor struct {
 	state     map[string]*alertState
 	worktrees []Worktree
 	cleanups  CleanupTotals
+	update    UpdateInfo
 	prevVM    VMCounters
 	prevAt    time.Time
 }
@@ -60,7 +61,9 @@ func (m *Monitor) tick() (Snapshot, []Alert) {
 	s.BigDirs = m.bigDirs
 	s.Worktrees = m.worktrees
 	m.rollCleanupDay(s.At)
+	s.Update = m.update
 	s.Cleanups = m.cleanups
+	s.Cleanups.Events = append([]CleanupEvent(nil), m.cleanups.Events...)
 	m.diskHist = append(m.diskHist, diskSample{s.At, s.DiskFreeGB})
 	for len(m.diskHist) > 0 && s.At.Sub(m.diskHist[0].at) > 3*time.Hour {
 		m.diskHist = m.diskHist[1:]
@@ -129,6 +132,9 @@ func (m *Monitor) updateStates(alerts []Alert) []Alert {
 		wait := cool
 		if a.Level == Warn {
 			wait = 4 * cool
+		}
+		if a.Cooldown > 0 {
+			wait = a.Cooldown
 		}
 		if st.notifiedAt.IsZero() || a.Level > st.notifiedLevel || time.Since(st.notifiedAt) >= wait {
 			st.notifiedAt, st.notifiedLevel = time.Now(), a.Level
@@ -218,15 +224,12 @@ func infoLines(s Snapshot) []string {
 	if s.CPUIdlePct >= 0 {
 		cpu = fmt.Sprintf(T("CPU: %%%.0f kullanımda · yük %.1f / %d çekirdek", "CPU: %.0f%% in use · load %.1f / %d cores"), 100-s.CPUIdlePct, s.Load1, s.NCPU)
 	}
-	c := s.Cleanups
 	return []string{
 		ram,
 		cpu,
 		disk,
 		docker,
 		fmt.Sprintf(T("Claude: %d session · %.1f GB · %d süreç", "Claude: %d sessions · %.1f GB · %d procs"), len(s.Sessions), gbKB(clRSS), clProcs),
-		fmt.Sprintf(T("Bugün temizlenen: Go cache %.1f GB · Go klasörleri %.1f GB · Docker %.1f GB", "Cleaned today: Go cache %.1f GB · Go work dirs %.1f GB · Docker %.1f GB"),
-			c.GoCache, c.GoWorkDirs, c.Docker),
 	}
 }
 
@@ -273,6 +276,10 @@ func report(s Snapshot, as []Alert) string {
 			fmt.Fprintf(&b, "  %s · %s · %.1f GB · session %s · PID %d\n", t.Name, humanAge(t.Elapsed), t.RSSGB, t.Session, t.PID)
 		}
 	}
+	fmt.Fprintf(&b, "\n%s:\n", cleanupMenuTitle(s.Cleanups))
+	for _, l := range cleanupLines(s.Cleanups, s.At) {
+		fmt.Fprintf(&b, "  %s\n", l)
+	}
 	for _, e := range s.Errors {
 		fmt.Fprintf(&b, T("\nhata: %s\n", "\nerror: %s\n"), e)
 	}
@@ -299,9 +306,9 @@ func (m *Monitor) goCacheLoop() {
 			switch {
 			case err != nil:
 				log.Printf("go cache trim: %v", err)
-				m.recordCleanup("gocache", res.BeforeGB-res.AfterGB)
 			case res.Deleted > 0:
 				log.Printf("go cache trim: %.1f GB -> %.1f GB, %d files", res.BeforeGB, res.AfterGB, res.Deleted)
+				m.recordCleanup("gocache", res.BeforeGB-res.AfterGB)
 				if freed := res.BeforeGB - res.AfterGB; freed >= 1 {
 					notify(T("🧹 Go build cache temizlendi", "🧹 Go build cache cleaned"), fmt.Sprintf(T("%.1f GB boşaldı (%.0f GB → %.0f GB)", "%.1f GB freed (%.0f GB → %.0f GB)"), freed, res.BeforeGB, res.AfterGB))
 				}
@@ -314,9 +321,11 @@ func (m *Monitor) goCacheLoop() {
 // rollCleanupDay resets the daily totals at midnight; callers hold m.mu.
 func (m *Monitor) rollCleanupDay(now time.Time) {
 	if day := now.Format(time.DateOnly); m.cleanups.Day != day {
-		m.cleanups = CleanupTotals{Day: day}
+		m.cleanups = CleanupTotals{Day: day, Events: m.cleanups.Events}
 	}
 }
+
+const maxCleanupEvents = 10
 
 // recordCleanup adds freed space to today's total for kind: gocache, workdirs or docker.
 func (m *Monitor) recordCleanup(kind string, gb float64) {
@@ -325,7 +334,13 @@ func (m *Monitor) recordCleanup(kind string, gb float64) {
 	}
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	m.rollCleanupDay(time.Now())
+	now := time.Now()
+	m.rollCleanupDay(now)
+	ev := append([]CleanupEvent{{At: now, Kind: kind, GB: gb}}, m.cleanups.Events...)
+	if len(ev) > maxCleanupEvents {
+		ev = ev[:maxCleanupEvents]
+	}
+	m.cleanups.Events = ev
 	switch kind {
 	case "gocache":
 		m.cleanups.GoCache += gb

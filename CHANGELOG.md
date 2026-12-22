@@ -1,5 +1,19 @@
 # Changelog
 
+## v0.4.0
+
+- Update check: the app looks for a newer `vX.Y.Z` tag on the origin of the checkout it was built
+  from, at start and every 6 hours, and notifies once per version. The menu then shows an update
+  item; clicking it runs `git pull --ff-only && make install` and the app restarts. A checkout
+  with uncommitted changes is left alone. `update_check: false` turns it off. CLI:
+  `own-utils version`, `own-utils check-update`, `own-utils update`.
+- Language menu: "🌐 Language" switches between Automatic, Türkçe and English; the choice is saved
+  to `config.json` (other keys kept) and the app restarts in the new language.
+- Uptime alert: info after 14 days without a restart, a warning after 30 (`uptime_info_days`,
+  `uptime_warn_days`), notified at most once a day.
+- "Recent cleanups" submenu with today's total and the last 10 cleanups; it replaces the
+  "cleaned today" line. Go build cache trims are now counted (v0.3.0 missed them).
+
 ## v0.3.0
 
 - CPU alert uses measured CPU idle time (`cpu_idle_warn_pct`, `cpu_idle_crit_pct`) instead of

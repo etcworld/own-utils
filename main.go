@@ -27,13 +27,28 @@ func main() {
 			time.Sleep(5 * time.Second)
 			s, as := m.tick()
 			fmt.Print(report(s, as))
+		case "version":
+			fmt.Printf("own-utils v%s\n", appVersion)
+		case "check-update":
+			if sourceDir == "" {
+				fmt.Fprintln(os.Stderr, "source folder unknown: build with make")
+				os.Exit(1)
+			}
+			tag, err := checkLatest(sourceDir)
+			if err != nil {
+				fmt.Fprintln(os.Stderr, err)
+				os.Exit(1)
+			}
+			fmt.Printf("current v%s, latest %s, update available: %v\n", appVersion, tag, newerVersion(tag, appVersion))
+		case "update":
+			applyUpdate()
 		case "notify-test":
 			notify("own-utils", T("Bildirimler çalışıyor", "Notifications work"))
 		case "config":
 			b, _ := json.MarshalIndent(cfg, "", "  ")
 			fmt.Printf("# %s\n%s\n", configPath(), b)
 		default:
-			fmt.Fprintln(os.Stderr, "usage: own-utils [status [-fast] | notify-test | config]")
+			fmt.Fprintln(os.Stderr, "usage: own-utils [status [-fast] | version | check-update | update | notify-test | config]")
 			os.Exit(2)
 		}
 		return
