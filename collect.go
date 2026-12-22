@@ -699,6 +699,34 @@ func expandHome(p, home string) string {
 	return p
 }
 
+// measureTargets lists what du measures for dir: its children minus Apple's
+// com.apple.* folders, whose media and app data trigger privacy prompts.
+func measureTargets(dir string) []string {
+	entries, err := os.ReadDir(dir)
+	if err != nil {
+		return nil
+	}
+	var targets []string
+	for _, e := range entries {
+		if strings.HasPrefix(e.Name(), "com.apple.") {
+			continue
+		}
+		targets = append(targets, filepath.Join(dir, e.Name()))
+	}
+	return targets
+}
+
+func sumDuKB(out string) float64 {
+	var kb float64
+	for _, l := range lines(out) {
+		if f := strings.Fields(l); len(f) > 0 {
+			n, _ := strconv.ParseFloat(f[0], 64)
+			kb += n
+		}
+	}
+	return kb
+}
+
 func measureDirs(paths []string) []DirSize {
 	home, _ := os.UserHomeDir()
 	var out []DirSize
@@ -707,13 +735,13 @@ func measureDirs(paths []string) []DirSize {
 		if _, err := os.Stat(full); err != nil {
 			continue
 		}
-		o, _ := run(3*time.Minute, "du", "-sk", full)
-		f := strings.Fields(o)
-		if len(f) == 0 {
+		targets := measureTargets(full)
+		if len(targets) == 0 {
+			out = append(out, DirSize{Path: p})
 			continue
 		}
-		kb, _ := strconv.ParseFloat(f[0], 64)
-		out = append(out, DirSize{Path: p, GB: kb / (1 << 20)})
+		o, _ := run(3*time.Minute, "du", append([]string{"-sk"}, targets...)...)
+		out = append(out, DirSize{Path: p, GB: sumDuKB(o) / (1 << 20)})
 	}
 	sort.Slice(out, func(i, j int) bool { return out[i].GB > out[j].GB })
 	return out

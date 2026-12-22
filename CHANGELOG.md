@@ -9,6 +9,8 @@
   `own-utils version`, `own-utils check-update`, `own-utils update`.
 - Language menu: "🌐 Language" switches between Automatic, Türkçe and English; the choice is saved
   to `config.json` (other keys kept) and the app restarts in the new language.
+- Folder sizes skip `com.apple.*` folders, so the app no longer triggers the macOS media library
+  privacy prompt (`~/Library/Caches` holds Apple Music caches).
 - Uptime alert: info after 14 days without a restart, a warning after 30 (`uptime_info_days`,
   `uptime_warn_days`), notified at most once a day.
 - "Recent cleanups" submenu with today's total and the last 10 cleanups; it replaces the
